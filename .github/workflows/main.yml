@@ -1,0 +1,63 @@
+name: Gap-Up Screener
+
+on:
+  schedule:
+    # 10:45 UTC = 4:15 PM IST, Mon-Fri (after NSE close)
+    - cron: "45 10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  scan-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Try to refresh Nifty 500 list (falls back to symbols.txt)
+        continue-on-error: true
+        run: |
+          curl -sf -A "Mozilla/5.0" -o n500.csv \
+            https://archives.nseindia.com/content/indices/ind_nifty500list.csv || exit 0
+          python - <<'PY'
+          import pandas as pd
+          try:
+              s = pd.read_csv("n500.csv")["Symbol"].dropna().astype(str).str.strip()
+              if len(s) > 300:
+                  s.to_csv("symbols.txt", index=False, header=False)
+                  print("Updated symbols:", len(s))
+          except Exception as e:
+              print("Keeping existing symbols.txt:", e)
+          PY
+
+      - name: Run screener
+        run: python gapup_screener.py
+
+      - name: Prepare site
+        run: |
+          mkdir site
+          cp gapup_report.html site/index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
