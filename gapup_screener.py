@@ -17,7 +17,7 @@ import yfinance as yf
 # ---------------- CONFIG ----------------
 GITHUB_OWNER = "Adil-Fahad"
 GITHUB_REPO = "gapup-bot"
-WORKFLOW_FILE = "scan.yml"  # must match your .github/workflows/<filename>.yml
+WORKFLOW_FILE = "main.yml"  # must match your .github/workflows/<filename>.yml
 
 GAP_PCT = 5.0
 CLOSE_PCT = 5.0
